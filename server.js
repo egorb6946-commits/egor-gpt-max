@@ -41,7 +41,6 @@ app.post("/api/chat", async (req, res) => {
           model: "openai/gpt-oss-120b",
 messages,
 include_reasoning: false
-          messages
         })
       }
     );
