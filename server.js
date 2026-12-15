@@ -15,12 +15,10 @@ app.use(rateLimit({
   limit: 30
 }));
 
-// Главная страница
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// Запрос к ИИ
 app.post("/api/chat", async (req, res) => {
   try {
     const { messages } = req.body;
@@ -39,8 +37,8 @@ app.post("/api/chat", async (req, res) => {
         },
         body: JSON.stringify({
           model: "openai/gpt-oss-120b",
-messages,
-include_reasoning: false
+          messages,
+          include_reasoning: false
         })
       }
     );
@@ -53,7 +51,16 @@ include_reasoning: false
       });
     }
 
-    res.json(data);
+    const reply = data.choices?.[0]?.message?.content;
+
+    if (!reply) {
+      return res.status(500).json({
+        error: "ИИ не вернул текстовый ответ"
+      });
+    }
+
+    res.json({ reply });
+
   } catch (error) {
     res.status(500).json({ error: "Ошибка сервера" });
   }
