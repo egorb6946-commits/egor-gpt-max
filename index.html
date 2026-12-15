@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b10">
+  <title>EGOR GPT MAX</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080b10;--panel:#101722;--line:#263244;--green:#08a879;--text:#eef3f8;--muted:#9aa8b8}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,Arial,sans-serif;height:100dvh}
+    .app{height:100dvh;max-width:1000px;margin:auto;display:flex;flex-direction:column}
+    header{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#0c121b}
+    .brand{font-weight:800;letter-spacing:.3px}.brand span{color:#35d6a4}
+    .new{background:#172333;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:9px 13px;font-size:14px}
+    #messages{flex:1;overflow:auto;padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+    .bubble{max-width:min(85%,720px);padding:13px 16px;border-radius:17px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+    .user{align-self:flex-end;background:#075c3c;border-bottom-right-radius:5px}
+    .assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:5px}
+    .welcome{color:var(--muted);text-align:center;margin:auto;max-width:480px;line-height:1.6;padding:20px}
+    form{padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:9px;background:#0c121b}
+    textarea{flex:1;resize:none;min-height:48px;max-height:140px;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:#101722;color:var(--text);font:inherit;outline:none}
+    textarea:focus{border-color:#20b88b}button.send{width:52px;border:0;border-radius:14px;background:var(--green);color:#001b12;font-size:23px;font-weight:800}
+    button:disabled{opacity:.55}footer{padding:0 16px 9px;text-align:center;color:#78879a;font-size:11px;background:#0c121b}
+    @media(min-width:700px){header{padding:18px 24px}#messages{padding:28px 24px}form{padding:16px 24px} .bubble{max-width:78%}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">✦ EGOR <span>GPT</span> MAX</div>
+    <button class="new" id="newChat" type="button">＋ Новый чат</button>
+  </header>
+  <main id="messages" aria-live="polite">
+    <div class="welcome" id="welcome"><strong>Привет! Я EGOR GPT MAX.</strong><br>Напиши мне сообщение — отвечу, когда сервер и API-ключ будут настроены.</div>
+  </main>
+  <form id="chatForm">
+    <textarea id="messageInput" rows="1" maxlength="4000" placeholder="Напиши сообщение..." aria-label="Сообщение"></textarea>
+    <button class="send" id="sendButton" type="submit" aria-label="Отправить">➤</button>
+  </form>
+  <footer>Ответы создаёт ИИ. Проверяй важную информацию.</footer>
+</div>
+<script>
+const messagesEl=document.getElementById('messages');
+const input=document.getElementById('messageInput');
+const sendButton=document.getElementById('sendButton');
+const form=document.getElementById('chatForm');
+const STORAGE='egor_gpt_max_history_v1';
+let history=[];
+try{history=JSON.parse(localStorage.getItem(STORAGE)||'[]');if(!Array.isArray(history))history=[];}catch{history=[];}
+function save(){try{localStorage.setItem(STORAGE,JSON.stringify(history.slice(-60)));}catch{}}
+function bubble(role,content){
+  document.getElementById('welcome')?.remove();
+  const el=document.createElement('div');
+  el.className='bubble '+(role==='user'?'user':'assistant');
+  el.textContent=content;
+  messagesEl.appendChild(el);
+  messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+function render(){messagesEl.innerHTML='';if(!history.length){messagesEl.innerHTML='<div class="welcome" id="welcome"><strong>Привет! Я EGOR GPT MAX.</strong><br>Напиши мне сообщение — отвечу, когда сервер и API-ключ будут настроены.</div>';return;}history.forEach(m=>bubble(m.role,m.content));}
+render();
+form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const text=input.value.trim();if(!text||sendButton.disabled)return;
+  history.push({role:'user',content:text});save();bubble('user',text);input.value='';input.style.height='auto';
+  sendButton.disabled=true;sendButton.textContent='…';
+  const pending=document.createElement('div');pending.className='bubble assistant';pending.textContent='Думаю…';messagesEl.appendChild(pending);messagesEl.scrollTop=messagesEl.scrollHeight;
+  try{
+    const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history.slice(-20)})});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Ошибка сервера');
+    const answer=String(data.reply||'Пустой ответ от ИИ');
+    pending.remove();history.push({role:'assistant',content:answer});save();bubble('assistant',answer);
+  }catch(err){pending.textContent='Не получилось получить ответ: '+err.message;pending.style.borderColor='#a65b5b';}
+  finally{sendButton.disabled=false;sendButton.textContent='➤';input.focus();}
+});
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,140)+'px';});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
+document.getElementById('newChat').addEventListener('click',()=>{history=[];save();render();input.focus();});
+</script>
+</body>
+</html>
